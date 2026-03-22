@@ -1,0 +1,1574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zombie Wave Arcade</title>
+  <style>
+    :root {
+      --bg-0: #0b1020;
+      --bg-1: #151b35;
+      --bg-2: #20284d;
+      --panel: rgba(16, 22, 44, 0.84);
+      --panel-strong: rgba(17, 24, 50, 0.95);
+      --line: rgba(255, 255, 255, 0.1);
+      --text: #f6fbff;
+      --muted: #a6b5d8;
+      --cyan: #48d7ff;
+      --mint: #63f2bc;
+      --lime: #b7ff5b;
+      --yellow: #ffd15a;
+      --orange: #ff9a4d;
+      --red: #ff627e;
+      --pink: #ff65d4;
+      --shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      touch-action: none;
+      font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top, rgba(72, 215, 255, 0.16), transparent 26%),
+        radial-gradient(circle at bottom left, rgba(255, 101, 212, 0.14), transparent 30%),
+        linear-gradient(180deg, var(--bg-1), var(--bg-0));
+    }
+
+    body::before,
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    body::before {
+      background:
+        radial-gradient(circle at 12% 22%, rgba(99, 242, 188, 0.14), transparent 18%),
+        radial-gradient(circle at 84% 18%, rgba(255, 209, 90, 0.1), transparent 16%),
+        radial-gradient(circle at 50% 88%, rgba(72, 215, 255, 0.08), transparent 24%);
+      filter: blur(20px);
+      animation: drift 9s ease-in-out infinite alternate;
+    }
+
+    body::after {
+      background-image:
+        linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+      background-size: 42px 42px;
+      opacity: 0.28;
+    }
+
+    @keyframes drift {
+      from { transform: translateY(-10px) scale(1); }
+      to { transform: translateY(10px) scale(1.04); }
+    }
+
+    #app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .hud {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      display: grid;
+      grid-template-columns: minmax(260px, 1.3fr) minmax(280px, 1fr);
+      gap: 14px;
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    .panel {
+      background: linear-gradient(180deg, rgba(41, 57, 103, 0.48), rgba(12, 18, 36, 0.88));
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+    }
+
+    .status-card {
+      padding: 14px 16px 16px;
+      display: grid;
+      gap: 10px;
+    }
+
+    .title-row,
+    .stats-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .brand-badge {
+      width: 42px;
+      height: 42px;
+      display: grid;
+      place-items: center;
+      border-radius: 14px;
+      background: linear-gradient(135deg, var(--pink), var(--orange));
+      box-shadow: 0 10px 24px rgba(255, 98, 126, 0.34);
+      font-size: 1.4rem;
+    }
+
+    .capsule {
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: var(--muted);
+      font-size: 0.82rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+
+    .bar-stack { display: grid; gap: 8px; }
+
+    .bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.86rem;
+      font-weight: 800;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .bar {
+      position: relative;
+      height: 18px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: rgba(255, 255, 255, 0.08);
+      box-shadow: inset 0 2px 10px rgba(0,0,0,0.32);
+    }
+
+    .bar > span {
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 0%;
+      border-radius: inherit;
+      transition: width 0.15s linear;
+    }
+
+    #healthFill {
+      background: linear-gradient(90deg, var(--red), var(--orange));
+      box-shadow: 0 0 18px rgba(255, 98, 126, 0.42);
+    }
+
+    #xpFill {
+      background: linear-gradient(90deg, var(--cyan), var(--mint));
+      box-shadow: 0 0 18px rgba(72, 215, 255, 0.42);
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      padding: 14px;
+    }
+
+    .stat {
+      padding: 12px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    .stat .label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      font-weight: 800;
+    }
+
+    .stat .value {
+      display: block;
+      font-size: 1.28rem;
+      font-weight: 900;
+      letter-spacing: 0.03em;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      z-index: 5;
+      background: rgba(5, 8, 18, 0.48);
+      backdrop-filter: blur(8px);
+    }
+
+    .overlay.visible { display: flex; }
+
+    .modal {
+      width: min(960px, 100%);
+      background: linear-gradient(180deg, rgba(31, 42, 80, 0.96), rgba(11, 16, 32, 0.96));
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 34px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      padding: 28px;
+    }
+
+    .hero {
+      display: grid;
+      gap: 16px;
+      text-align: center;
+    }
+
+    .eyebrow {
+      color: var(--yellow);
+      font-size: 0.84rem;
+      font-weight: 900;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+    }
+
+    h1, h2 {
+      margin: 0;
+      line-height: 0.95;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    h1 { font-size: clamp(2.8rem, 7vw, 5.6rem); }
+    h2 { font-size: clamp(2rem, 4.5vw, 3.2rem); }
+
+    .gradient-text {
+      background: linear-gradient(135deg, #ffffff, var(--cyan), var(--pink));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .lead {
+      margin: 0 auto;
+      max-width: 680px;
+      color: var(--muted);
+      font-size: 1.05rem;
+      line-height: 1.5;
+    }
+
+    .menu-grid,
+    .choice-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-top: 18px;
+    }
+
+    .menu-card,
+    .choice-card {
+      padding: 18px;
+      border-radius: 24px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      text-align: left;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
+    }
+
+    .menu-card strong,
+    .choice-card strong {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 1rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .menu-card p,
+    .choice-card p,
+    .summary p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .actions {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 22px;
+    }
+
+    button {
+      appearance: none;
+      border: 0;
+      border-radius: 18px;
+      padding: 15px 24px;
+      color: var(--text);
+      cursor: pointer;
+      font-size: 1rem;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+
+    button:hover {
+      transform: translateY(-2px) scale(1.01);
+      filter: brightness(1.04);
+    }
+
+    button.primary {
+      background: linear-gradient(135deg, var(--cyan), var(--mint));
+      color: #082030;
+      box-shadow: 0 14px 28px rgba(72, 215, 255, 0.28);
+    }
+
+    button.secondary {
+      background: linear-gradient(135deg, rgba(255,255,255,0.12), rgba(255,255,255,0.08));
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .choice-card {
+      position: relative;
+      overflow: hidden;
+      padding-bottom: 22px;
+    }
+
+    .choice-card::before {
+      content: "";
+      position: absolute;
+      inset: auto -20% -35% auto;
+      width: 140px;
+      height: 140px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255,255,255,0.18), transparent 70%);
+    }
+
+    .choice-card button {
+      width: 100%;
+      margin-top: 14px;
+      background: linear-gradient(135deg, var(--pink), var(--orange));
+      box-shadow: 0 14px 28px rgba(255, 98, 126, 0.26);
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-top: 20px;
+    }
+
+    .summary .menu-card { text-align: center; }
+    .summary strong { font-size: 1.6rem; margin-bottom: 4px; }
+    .footer-note { margin-top: 16px; text-align: center; color: var(--muted); font-size: 0.92rem; }
+
+    .mobile-controls {
+      position: absolute;
+      inset: auto 0 0 0;
+      z-index: 4;
+      pointer-events: none;
+      padding: 18px;
+      display: none;
+      justify-content: space-between;
+      align-items: end;
+    }
+
+    .mobile-controls.visible {
+      display: flex;
+    }
+
+    .mobile-left {
+      display: grid;
+      gap: 10px;
+      align-items: end;
+    }
+
+    .mobile-hint {
+      max-width: 180px;
+      padding: 10px 14px;
+      border-radius: 18px;
+      background: linear-gradient(180deg, rgba(41, 57, 103, 0.72), rgba(12, 18, 36, 0.84));
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: var(--muted);
+      font-size: 0.75rem;
+      font-weight: 800;
+      line-height: 1.35;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(8px);
+    }
+
+    .mobile-hint b {
+      color: var(--text);
+    }
+
+    .joystick {
+      position: relative;
+      width: 148px;
+      height: 148px;
+      border-radius: 50%;
+      pointer-events: auto;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .joystick-base,
+    .joystick-ring,
+    .joystick-knob {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+    }
+
+    .joystick-base {
+      background:
+        radial-gradient(circle at 30% 30%, rgba(255,255,255,0.18), transparent 36%),
+        linear-gradient(180deg, rgba(38, 55, 104, 0.82), rgba(10, 16, 34, 0.92));
+      border: 1px solid rgba(255,255,255,0.12);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(8px);
+    }
+
+    .joystick-ring {
+      inset: 16px;
+      border: 2px solid rgba(72, 215, 255, 0.26);
+      box-shadow: inset 0 0 24px rgba(72, 215, 255, 0.12);
+    }
+
+    .joystick-knob {
+      inset: auto;
+      width: 62px;
+      height: 62px;
+      left: 43px;
+      top: 43px;
+      background: linear-gradient(135deg, var(--cyan), var(--mint));
+      box-shadow:
+        0 12px 22px rgba(72, 215, 255, 0.28),
+        inset 0 1px 0 rgba(255,255,255,0.5);
+      transition: transform 0.08s ease;
+    }
+
+    .joystick.active .joystick-knob {
+      transform: scale(1.06);
+    }
+
+    @media (max-width: 920px) {
+      .hud { grid-template-columns: 1fr; }
+      .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .modal { padding: 22px; border-radius: 26px; }
+    }
+
+    @media (max-width: 560px) {
+      .hud { top: 10px; left: 10px; right: 10px; gap: 10px; }
+      .status-card { padding: 12px; }
+      .stat-grid { gap: 8px; padding: 10px; }
+      .stat .value { font-size: 1.08rem; }
+      button { width: 100%; }
+      .mobile-controls { padding: 12px; }
+      .joystick {
+        width: 128px;
+        height: 128px;
+      }
+      .joystick-knob {
+        width: 54px;
+        height: 54px;
+        left: 37px;
+        top: 37px;
+      }
+      .mobile-hint {
+        max-width: 150px;
+        font-size: 0.68rem;
+      }
+    }
+
+  </style>
+</head>
+<body>
+  <div id="app">
+    <canvas id="game"></canvas>
+
+    <div class="hud">
+      <div class="panel status-card">
+        <div class="title-row">
+          <div class="brand">
+            <div class="brand-badge">🧟</div>
+            <div>
+              <div>Zombie Wave</div>
+              <div style="font-size:0.76rem;color:var(--muted);font-weight:800;">Neon Survival Mess</div>
+            </div>
+          </div>
+          <div class="capsule" id="waveCapsule">Wave 1</div>
+        </div>
+
+        <div class="bar-stack">
+          <div class="bar-label"><span>Meat Meter</span><span id="healthText">100 / 100</span></div>
+          <div class="bar"><span id="healthFill"></span></div>
+        </div>
+
+        <div class="bar-stack">
+          <div class="bar-label"><span>XP Soup</span><span id="xpText">0 / 10</span></div>
+          <div class="bar"><span id="xpFill"></span></div>
+        </div>
+      </div>
+
+      <div class="panel stat-grid">
+        <div class="stat"><span class="label">Level</span><span class="value" id="levelStat">1</span></div>
+        <div class="stat"><span class="label">Score</span><span class="value" id="scoreStat">0</span></div>
+        <div class="stat"><span class="label">Time</span><span class="value" id="timeStat">00:00</span></div>
+        <div class="stat"><span class="label">Kills</span><span class="value" id="killsStat">0</span></div>
+      </div>
+    </div>
+
+    <div class="overlay visible" id="startOverlay">
+      <div class="modal hero">
+        <div class="eyebrow">Arcade Panic Protocol</div>
+        <h1 class="gradient-text">Zombie Wave Arcade</h1>
+        <p class="lead">Strafe, survive, and let your blaster do the thinking. The zombies are rude, the gems are shiny, and your upgrades are aggressively overqualified.</p>
+
+        <div class="menu-grid">
+          <div class="menu-card">
+            <strong>Move Like You Mean It</strong>
+            <p>Use <b>WASD</b>, <b>arrow keys</b>, or the <b>left thumb stick</b> on mobile. Your weapon auto-aims the nearest zombie and keeps the chaos tidy.</p>
+          </div>
+          <div class="menu-card">
+            <strong>Build A Ridiculous Loadout</strong>
+            <p>Grab gems, level up, and stack faster fire, fatter damage, piercing shots, orbitals, and more bad ideas.</p>
+          </div>
+          <div class="menu-card">
+            <strong>Outrun The Horde</strong>
+            <p>Zombies get tougher over time. Keep moving, scoop pickups, and avoid becoming a tasteful floor stain.</p>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="primary" id="playButton">Start The Mess</button>
+        </div>
+        <div class="footer-note">First 30 seconds: juicy on purpose.</div>
+      </div>
+    </div>
+
+    <div class="overlay" id="levelOverlay">
+      <div class="modal">
+        <div class="hero">
+          <div class="eyebrow">Level Up</div>
+          <h2 class="gradient-text">Pick Your Chaos Upgrade</h2>
+          <p class="lead">Your survivor has become slightly more alarming. Choose one power-up and go back outside.</p>
+        </div>
+        <div class="choice-grid" id="upgradeChoices"></div>
+      </div>
+    </div>
+
+    <div class="overlay" id="gameOverOverlay">
+      <div class="modal">
+        <div class="hero">
+          <div class="eyebrow">Run Over</div>
+          <h2 class="gradient-text">The Horde Ate The Schedule</h2>
+          <p class="lead" id="gameOverFlavor">You were extremely brave and only moderately chewable.</p>
+        </div>
+        <div class="summary">
+          <div class="menu-card"><strong id="finalTime">00:00</strong><p>Time survived</p></div>
+          <div class="menu-card"><strong id="finalKills">0</strong><p>Zombies bonked</p></div>
+          <div class="menu-card"><strong id="finalLevel">1</strong><p>Level reached</p></div>
+          <div class="menu-card"><strong id="finalWave">1</strong><p>Wave reached</p></div>
+          <div class="menu-card"><strong id="finalRank">C</strong><p>Best score rank</p></div>
+        </div>
+        <div class="actions">
+          <button class="primary" id="restartButton">Run It Back</button>
+          <button class="secondary" id="menuButton">Back To Menu</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="mobile-controls" id="mobileControls" aria-hidden="true">
+      <div class="mobile-left">
+        <div class="mobile-hint" id="mobileHint"><b>Left thumb:</b> move. Your blaster handles the rude part.</div>
+        <div class="joystick" id="moveStick">
+          <div class="joystick-base"></div>
+          <div class="joystick-ring"></div>
+          <div class="joystick-knob" id="moveStickKnob"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+
+    const ui = {
+      healthFill: document.getElementById("healthFill"),
+      xpFill: document.getElementById("xpFill"),
+      healthText: document.getElementById("healthText"),
+      xpText: document.getElementById("xpText"),
+      levelStat: document.getElementById("levelStat"),
+      scoreStat: document.getElementById("scoreStat"),
+      timeStat: document.getElementById("timeStat"),
+      killsStat: document.getElementById("killsStat"),
+      waveCapsule: document.getElementById("waveCapsule"),
+      startOverlay: document.getElementById("startOverlay"),
+      levelOverlay: document.getElementById("levelOverlay"),
+      gameOverOverlay: document.getElementById("gameOverOverlay"),
+      playButton: document.getElementById("playButton"),
+      restartButton: document.getElementById("restartButton"),
+      menuButton: document.getElementById("menuButton"),
+      upgradeChoices: document.getElementById("upgradeChoices"),
+      finalTime: document.getElementById("finalTime"),
+      finalKills: document.getElementById("finalKills"),
+      finalLevel: document.getElementById("finalLevel"),
+      finalWave: document.getElementById("finalWave"),
+      finalRank: document.getElementById("finalRank"),
+      gameOverFlavor: document.getElementById("gameOverFlavor")
+    };
+
+    const TAUNTS = [
+      "The zombies held a very rude parade in your honor.",
+      "The shamblers filed a complaint about your damage output.",
+      "Your blaster did great. Your knees filed for leave.",
+      "You survived until the horde remembered cardio.",
+      "An admirable run. Mildly bite-sized at the end."
+    ];
+
+    const RANKS = [
+      { min: 0, rank: "C" },
+      { min: 1200, rank: "B" },
+      { min: 3500, rank: "A" },
+      { min: 6500, rank: "S" },
+      { min: 10000, rank: "SS" }
+    ];
+
+    const ENEMY_TYPES = {
+      shambler: { emoji: "Z", color: "#8dff6d", accent: "#4bc25a", radius: 17, speed: 54, hp: 34, damage: 10, xp: 1, score: 18 },
+      sprinter: { emoji: "!", color: "#4fe4ff", accent: "#2094cb", radius: 13, speed: 92, hp: 22, damage: 8, xp: 1, score: 22 },
+      brute: { emoji: "#", color: "#ff9660", accent: "#ff5d71", radius: 23, speed: 39, hp: 88, damage: 16, xp: 3, score: 44 }
+    };
+
+    const UPGRADE_POOL = [
+      { id: "fireRate", icon: "⚡", title: "Caffeine Trigger", desc: "Fire faster. The pistol develops deeply unhealthy urgency.", apply: player => { player.fireRate *= 0.84; } },
+      { id: "damage", icon: "💥", title: "Chunkier Bullets", desc: "More damage per hit. Meat math improves immediately.", apply: player => { player.damage += 7; } },
+      { id: "pierce", icon: "🪡", title: "Piercing Sass", desc: "Shots punch through another zombie before losing interest.", apply: player => { player.pierce += 1; } },
+      { id: "extraProjectile", icon: "🌈", title: "Side Hustle Shot", desc: "Fire an extra projectile with a slight angle spread.", apply: player => { player.projectiles += 1; } },
+      { id: "pickupRadius", icon: "🧲", title: "Gem Hoover 3000", desc: "Vacuum range gets bigger. Gems become emotionally attached to you.", apply: player => { player.pickupRadius += 42; } },
+      { id: "moveSpeed", icon: "👟", title: "Panic Sneakers", desc: "Move faster. Running away becomes a refined art form.", apply: player => { player.speed += 18; } },
+      { id: "orbital", icon: "🛰️", title: "Orbiting Nuisance", desc: "Add a spinning orb that smacks zombies on contact.", apply: player => { player.orbitals = Math.min(player.orbitals + 1, 4); } },
+      { id: "maxHp", icon: "❤️", title: "Emergency Snacks", desc: "Raise max health and patch yourself up a little.", apply: player => { player.maxHp += 18; player.hp = Math.min(player.maxHp, player.hp + 18); } },
+      { id: "range", icon: "🎯", title: "Suspiciously Smart Aim", desc: "Auto-aim sees farther and starts deleting problems earlier.", apply: player => { player.range += 55; } },
+      { id: "orbDamage", icon: "☢️", title: "Spicy Orbitals", desc: "Orbitals deal more damage and stop being polite.", apply: player => { player.orbitalDamage += 7; } }
+    ];
+
+    const keys = new Set();
+    const pointer = { x: 0, y: 0 };
+    const mobileInput = {
+      enabled: matchMedia("(pointer: coarse)").matches || "ontouchstart" in window,
+      active: false,
+      pointerId: null,
+      startX: 0,
+      startY: 0,
+      x: 0,
+      y: 0
+    };
+    let width = 0;
+    let height = 0;
+    let lastTime = 0;
+
+    const game = {
+      mode: "menu",
+      paused: true,
+      score: 0,
+      kills: 0,
+      survivalTime: 0,
+      wave: 1,
+      spawnTimer: 0,
+      hitFlash: 0,
+      shake: 0,
+      shakeX: 0,
+      shakeY: 0,
+      levelChoices: [],
+      bestScore: Number(localStorage.getItem("zombie-wave-best-score") || 0),
+      entities: null
+    };
+
+    function makePlayer() {
+      return {
+        x: width * 0.5,
+        y: height * 0.52,
+        radius: 18,
+        speed: 250,
+        hp: 100,
+        maxHp: 100,
+        level: 1,
+        xp: 0,
+        xpNext: 10,
+        damage: 16,
+        fireRate: 0.46,
+        fireTimer: 0.1,
+        projectiles: 1,
+        projectileSpeed: 540,
+        range: 390,
+        pierce: 0,
+        pickupRadius: 96,
+        invuln: 0,
+        orbAngle: 0,
+        orbitals: 0,
+        orbitalDamage: 15
+      };
+    }
+
+    function resetGame() {
+      game.score = 0;
+      game.kills = 0;
+      game.survivalTime = 0;
+      game.wave = 1;
+      game.spawnTimer = 0.25;
+      game.hitFlash = 0;
+      game.shake = 0;
+      game.levelChoices = [];
+      game.entities = {
+        player: makePlayer(),
+        enemies: [],
+        bullets: [],
+        gems: [],
+        particles: [],
+        floats: [],
+        pickups: [],
+        splats: []
+      };
+      updateHud();
+      updateMobileUi();
+    }
+
+    function resize() {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      canvas.style.width = width + "px";
+      canvas.style.height = height + "px";
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      if (game.entities) {
+        const player = game.entities.player;
+        player.x = clamp(player.x, 60, width - 60);
+        player.y = clamp(player.y, 90, height - 60);
+      }
+
+      updateMobileUi();
+    }
+
+    function startRun() {
+      resetGame();
+      resetMobileJoystick();
+      game.mode = "playing";
+      game.paused = false;
+      ui.startOverlay.classList.remove("visible");
+      ui.levelOverlay.classList.remove("visible");
+      ui.gameOverOverlay.classList.remove("visible");
+      updateMobileUi();
+    }
+
+    function openMenu() {
+      game.mode = "menu";
+      game.paused = true;
+      ui.startOverlay.classList.add("visible");
+      ui.levelOverlay.classList.remove("visible");
+      ui.gameOverOverlay.classList.remove("visible");
+      resetMobileJoystick();
+      updateMobileUi();
+    }
+
+    ui.mobileControls = document.getElementById("mobileControls");
+    ui.mobileHint = document.getElementById("mobileHint");
+    ui.moveStick = document.getElementById("moveStick");
+    ui.moveStickKnob = document.getElementById("moveStickKnob");
+
+    function pickUpgrades(count) {
+      return [...UPGRADE_POOL].sort(() => Math.random() - 0.5).slice(0, count);
+    }
+
+    function showLevelUp() {
+      game.mode = "levelup";
+      game.paused = true;
+      resetMobileJoystick();
+      game.levelChoices = pickUpgrades(3);
+      ui.upgradeChoices.innerHTML = "";
+
+      game.levelChoices.forEach(choice => {
+        const card = document.createElement("div");
+        card.className = "choice-card";
+        card.innerHTML = `
+          <strong>${choice.icon} ${choice.title}</strong>
+          <p>${choice.desc}</p>
+          <button>Take Upgrade</button>
+        `;
+        card.querySelector("button").addEventListener("click", () => applyUpgrade(choice));
+        ui.upgradeChoices.appendChild(card);
+      });
+
+      ui.levelOverlay.classList.add("visible");
+      updateMobileUi();
+    }
+
+    function applyUpgrade(upgrade) {
+      upgrade.apply(game.entities.player);
+      emitBurst(game.entities.player.x, game.entities.player.y, 18, "#63f2bc", 140);
+      spawnFloat(game.entities.player.x, game.entities.player.y - 30, `${upgrade.icon} ${upgrade.title}`, "#63f2bc", 1.15, 22);
+      addShake(5);
+      game.mode = "playing";
+      game.paused = false;
+      ui.levelOverlay.classList.remove("visible");
+      updateMobileUi();
+      updateHud();
+    }
+
+    function gameOver() {
+      game.mode = "gameover";
+      game.paused = true;
+      resetMobileJoystick();
+      game.bestScore = Math.max(game.bestScore, Math.floor(game.score));
+      localStorage.setItem("zombie-wave-best-score", String(game.bestScore));
+      ui.finalTime.textContent = formatTime(game.survivalTime);
+      ui.finalKills.textContent = String(game.kills);
+      ui.finalLevel.textContent = String(game.entities.player.level);
+      ui.finalWave.textContent = String(game.wave);
+      ui.finalRank.textContent = getRank(game.bestScore);
+      ui.gameOverFlavor.textContent = TAUNTS[Math.floor(Math.random() * TAUNTS.length)];
+      ui.gameOverOverlay.classList.add("visible");
+      updateMobileUi();
+    }
+
+    function spawnEnemy() {
+      const margin = 50;
+      const edge = Math.floor(Math.random() * 4);
+      let x = 0;
+      let y = 0;
+      if (edge === 0) { x = Math.random() * width; y = -margin; }
+      if (edge === 1) { x = width + margin; y = Math.random() * height; }
+      if (edge === 2) { x = Math.random() * width; y = height + margin; }
+      if (edge === 3) { x = -margin; y = Math.random() * height; }
+
+      const elapsed = game.survivalTime;
+      const roll = Math.random();
+      let type = "shambler";
+      if (elapsed > 16 && roll > 0.66) type = "sprinter";
+      if (elapsed > 30 && roll > 0.84) type = "brute";
+
+      const base = ENEMY_TYPES[type];
+      const hpScale = 1 + elapsed * 0.018;
+      const speedScale = 1 + Math.min(elapsed * 0.006, 0.42);
+
+      game.entities.enemies.push({
+        type,
+        x,
+        y,
+        radius: base.radius,
+        speed: base.speed * speedScale,
+        hp: base.hp * hpScale,
+        maxHp: base.hp * hpScale,
+        damage: base.damage,
+        xp: base.xp,
+        score: base.score,
+        color: base.color,
+        accent: base.accent,
+        emoji: base.emoji,
+        hitFlash: 0,
+        attackTimer: 0
+      });
+    }
+
+    function spawnBullet(angle, damage, pierce) {
+      const player = game.entities.player;
+      const speedJitter = player.projectileSpeed * (0.95 + Math.random() * 0.1);
+      game.entities.bullets.push({
+        x: player.x + Math.cos(angle) * (player.radius + 8),
+        y: player.y + Math.sin(angle) * (player.radius + 8),
+        dx: Math.cos(angle) * speedJitter,
+        dy: Math.sin(angle) * speedJitter,
+        radius: 5,
+        damage,
+        life: 1.2,
+        pierce,
+        trail: []
+      });
+      emitBurst(player.x, player.y, 4, "#48d7ff", 40);
+    }
+
+    function spawnGem(x, y, amount) {
+      game.entities.gems.push({ x, y, radius: 8 + amount, value: amount, life: 16 });
+    }
+
+    function spawnPickup(x, y) {
+      game.entities.pickups.push({ x, y, radius: 12, type: "heal", bob: Math.random() * Math.PI * 2, life: 14 });
+    }
+
+    function emitBurst(x, y, count, color, speed) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const magnitude = speed * (0.35 + Math.random());
+        game.entities.particles.push({
+          x,
+          y,
+          dx: Math.cos(angle) * magnitude,
+          dy: Math.sin(angle) * magnitude,
+          size: 2 + Math.random() * 4,
+          color,
+          life: 0.28 + Math.random() * 0.55
+        });
+      }
+    }
+
+    function spawnFloat(x, y, text, color, scale = 1, ttl = 16) {
+      game.entities.floats.push({ x, y, text, color, ttl, maxTtl: ttl, scale });
+    }
+
+    function addSplat(x, y, color, radius) {
+      game.entities.splats.push({ x, y, radius, life: 12, color, rot: Math.random() * Math.PI * 2 });
+      if (game.entities.splats.length > 30) game.entities.splats.shift();
+    }
+
+    function addShake(amount) {
+      game.shake = Math.min(game.shake + amount, 18);
+    }
+
+    function updateMobileUi() {
+      if (!ui.mobileControls) return;
+      const showControls = mobileInput.enabled && (game.mode === "playing" || game.mode === "menu");
+      ui.mobileControls.classList.toggle("visible", showControls);
+      if (ui.mobileHint) {
+        ui.mobileHint.textContent = game.mode === "menu"
+          ? "Left thumb moves. Tap start and let auto-aim do the zombie paperwork."
+          : "Left thumb moves. Auto-aim handles the shambling admin.";
+      }
+    }
+
+    function resetMobileJoystick() {
+      mobileInput.active = false;
+      mobileInput.pointerId = null;
+      mobileInput.x = 0;
+      mobileInput.y = 0;
+      if (ui.moveStick) ui.moveStick.classList.remove("active");
+      if (ui.moveStickKnob) ui.moveStickKnob.style.transform = "translate(0px, 0px)";
+    }
+
+    function updateMobileJoystick(clientX, clientY) {
+      const rect = ui.moveStick.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+      const dx = clientX - centerX;
+      const dy = clientY - centerY;
+      const maxRadius = rect.width * 0.3;
+      const length = Math.hypot(dx, dy) || 1;
+      const limited = Math.min(length, maxRadius);
+      const nx = dx / length;
+      const ny = dy / length;
+      const stickX = nx * limited;
+      const stickY = ny * limited;
+
+      mobileInput.x = stickX / maxRadius;
+      mobileInput.y = stickY / maxRadius;
+      ui.moveStickKnob.style.transform = `translate(${stickX}px, ${stickY}px)`;
+    }
+
+    function getMoveInput() {
+      const keyX = (keys.has("d") || keys.has("arrowright") ? 1 : 0) - (keys.has("a") || keys.has("arrowleft") ? 1 : 0);
+      const keyY = (keys.has("s") || keys.has("arrowdown") ? 1 : 0) - (keys.has("w") || keys.has("arrowup") ? 1 : 0);
+      let moveX = keyX;
+      let moveY = keyY;
+
+      if (mobileInput.enabled && (Math.abs(mobileInput.x) > 0.04 || Math.abs(mobileInput.y) > 0.04)) {
+        moveX += mobileInput.x;
+        moveY += mobileInput.y;
+      }
+
+      return { x: clamp(moveX, -1, 1), y: clamp(moveY, -1, 1) };
+    }
+
+    function gainXp(amount, x, y) {
+      const player = game.entities.player;
+      player.xp += amount;
+      spawnFloat(x, y, `+${amount} XP`, "#63f2bc", 0.84, 18);
+
+      while (player.xp >= player.xpNext) {
+        player.xp -= player.xpNext;
+        player.level += 1;
+        player.xpNext = Math.floor(player.xpNext * 1.28 + 6);
+        spawnFloat(player.x, player.y - 42, "LEVEL UP!", "#ffd15a", 1.5, 26);
+        emitBurst(player.x, player.y, 22, "#ffd15a", 170);
+        addShake(7);
+        updateHud();
+        showLevelUp();
+        break;
+      }
+    }
+
+    function damageEnemy(enemy, damage, isCrit, fromOrbital = false) {
+      enemy.hp -= damage;
+      enemy.hitFlash = 0.08;
+      emitBurst(enemy.x, enemy.y, isCrit ? 10 : 6, isCrit ? "#ffd15a" : "#ff65d4", isCrit ? 140 : 90);
+      spawnFloat(enemy.x, enemy.y - enemy.radius, `${Math.round(damage)}${isCrit ? " CRIT!" : ""}`, isCrit ? "#ffd15a" : "#ffffff", isCrit ? 1.14 : 0.95, 18);
+
+      if (enemy.hp <= 0) {
+        game.score += enemy.score;
+        game.kills += 1;
+        addSplat(enemy.x, enemy.y, enemy.accent, enemy.radius + 12);
+        emitBurst(enemy.x, enemy.y, fromOrbital ? 16 : 22, enemy.color, 180);
+        spawnGem(enemy.x, enemy.y, enemy.xp);
+        if (Math.random() < 0.08) spawnPickup(enemy.x + rand(-8, 8), enemy.y + rand(-8, 8));
+        const idx = game.entities.enemies.indexOf(enemy);
+        if (idx >= 0) game.entities.enemies.splice(idx, 1);
+        addShake(enemy.type === "brute" ? 9 : 4);
+      }
+    }
+
+    function updatePlaying(dt) {
+      const { player, enemies, bullets, gems, particles, floats, pickups, splats } = game.entities;
+      game.survivalTime += dt;
+      game.wave = Math.floor(game.survivalTime / 20) + 1;
+      game.score += dt * 7;
+      game.hitFlash = Math.max(0, game.hitFlash - dt * 2.4);
+      player.invuln = Math.max(0, player.invuln - dt);
+
+      const moveInput = getMoveInput();
+      const moveX = moveInput.x;
+      const moveY = moveInput.y;
+      const moveLength = Math.hypot(moveX, moveY) || 1;
+      player.x += (moveX / moveLength) * player.speed * dt;
+      player.y += (moveY / moveLength) * player.speed * dt;
+      player.x = clamp(player.x, 42, width - 42);
+      player.y = clamp(player.y, 74, height - 42);
+      player.orbAngle += dt * (1.8 + player.orbitals * 0.2);
+
+      if (mobileInput.enabled && (Math.abs(mobileInput.x) > 0.08 || Math.abs(mobileInput.y) > 0.08)) {
+        pointer.x = player.x + mobileInput.x * 90;
+        pointer.y = player.y + mobileInput.y * 90;
+      }
+
+      const spawnInterval = Math.max(0.16, 0.92 - game.survivalTime * 0.012);
+      game.spawnTimer -= dt;
+      while (game.spawnTimer <= 0) {
+        spawnEnemy();
+        if (game.survivalTime > 28 && Math.random() < 0.24) spawnEnemy();
+        if (game.survivalTime > 58 && Math.random() < 0.34) spawnEnemy();
+        game.spawnTimer += spawnInterval;
+      }
+
+      const target = findNearestEnemy(player.x, player.y, player.range);
+      player.fireTimer -= dt;
+      if (target && player.fireTimer <= 0) {
+        const baseAngle = Math.atan2(target.y - player.y, target.x - player.x);
+        const count = player.projectiles;
+        const spreadStep = count > 1 ? 0.14 : 0;
+
+        for (let i = 0; i < count; i++) {
+          const offsetIndex = i - (count - 1) / 2;
+          spawnBullet(baseAngle + offsetIndex * spreadStep, player.damage, player.pierce);
+        }
+
+        player.fireTimer += player.fireRate;
+      }
+
+      for (let i = bullets.length - 1; i >= 0; i--) {
+        const bullet = bullets[i];
+        bullet.x += bullet.dx * dt;
+        bullet.y += bullet.dy * dt;
+        bullet.life -= dt;
+        bullet.trail.push({ x: bullet.x, y: bullet.y });
+        if (bullet.trail.length > 5) bullet.trail.shift();
+
+        if (bullet.life <= 0 || bullet.x < -80 || bullet.x > width + 80 || bullet.y < -80 || bullet.y > height + 80) {
+          bullets.splice(i, 1);
+          continue;
+        }
+
+        for (let j = enemies.length - 1; j >= 0; j--) {
+          const enemy = enemies[j];
+          if (distance(bullet.x, bullet.y, enemy.x, enemy.y) <= bullet.radius + enemy.radius) {
+            const isCrit = Math.random() < 0.16;
+            const damage = bullet.damage * (isCrit ? 1.85 : 1);
+            damageEnemy(enemy, damage, isCrit);
+
+            if (enemy.hp > 0) addShake(isCrit ? 5 : 2);
+
+            if (bullet.pierce > 0) {
+              bullet.pierce -= 1;
+              bullet.damage *= 0.82;
+              emitBurst(bullet.x, bullet.y, 4, "#48d7ff", 50);
+            } else {
+              bullets.splice(i, 1);
+            }
+            break;
+          }
+        }
+      }
+
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const enemy = enemies[i];
+        enemy.hitFlash = Math.max(0, enemy.hitFlash - dt * 2.5);
+        const angle = Math.atan2(player.y - enemy.y, player.x - enemy.x);
+        enemy.x += Math.cos(angle) * enemy.speed * dt;
+        enemy.y += Math.sin(angle) * enemy.speed * dt;
+
+        enemy.attackTimer -= dt;
+        const touchRange = enemy.radius + player.radius - 1;
+        if (distance(enemy.x, enemy.y, player.x, player.y) <= touchRange && enemy.attackTimer <= 0 && player.invuln <= 0) {
+          player.hp -= enemy.damage;
+          player.invuln = 0.48;
+          enemy.attackTimer = 0.8;
+          game.hitFlash = 1;
+          addShake(enemy.type === "brute" ? 11 : 6);
+          emitBurst(player.x, player.y, 12, "#ff627e", 140);
+          spawnFloat(player.x, player.y - 28, `-${enemy.damage}`, "#ff627e", 1.1, 22);
+          if (player.hp <= 0) {
+            player.hp = 0;
+            gameOver();
+          }
+        }
+      }
+
+      if (player.orbitals > 0) {
+        const orbitRadius = 56;
+        for (let i = 0; i < player.orbitals; i++) {
+          const angle = player.orbAngle + (Math.PI * 2 * i) / player.orbitals;
+          const ox = player.x + Math.cos(angle) * orbitRadius;
+          const oy = player.y + Math.sin(angle) * orbitRadius;
+
+          for (let j = enemies.length - 1; j >= 0; j--) {
+            const enemy = enemies[j];
+            if (distance(ox, oy, enemy.x, enemy.y) <= enemy.radius + 10) {
+              damageEnemy(enemy, player.orbitalDamage * dt * 4.8, false, true);
+            }
+          }
+        }
+      }
+
+      for (let i = gems.length - 1; i >= 0; i--) {
+        const gem = gems[i];
+        gem.life -= dt;
+        const dist = distance(gem.x, gem.y, player.x, player.y);
+        if (dist < player.pickupRadius) {
+          const angle = Math.atan2(player.y - gem.y, player.x - gem.x);
+          const speed = 180 + (player.pickupRadius - dist) * 3.2;
+          gem.x += Math.cos(angle) * speed * dt;
+          gem.y += Math.sin(angle) * speed * dt;
+        }
+
+        if (dist < player.radius + gem.radius + 4) {
+          emitBurst(gem.x, gem.y, 8, "#63f2bc", 90);
+          gainXp(gem.value, gem.x, gem.y);
+          gems.splice(i, 1);
+        } else if (gem.life <= 0) {
+          gems.splice(i, 1);
+        }
+      }
+
+      for (let i = pickups.length - 1; i >= 0; i--) {
+        const pickup = pickups[i];
+        pickup.life -= dt;
+        pickup.bob += dt * 4;
+        if (distance(pickup.x, pickup.y, player.x, player.y) <= player.radius + pickup.radius + 6) {
+          player.hp = Math.min(player.maxHp, player.hp + 25);
+          emitBurst(pickup.x, pickup.y, 16, "#ff627e", 110);
+          spawnFloat(pickup.x, pickup.y - 22, "+25 HP", "#ffd5de", 1.1, 20);
+          pickups.splice(i, 1);
+        } else if (pickup.life <= 0) {
+          pickups.splice(i, 1);
+        }
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.dx * dt;
+        p.y += p.dy * dt;
+        p.dx *= 0.96;
+        p.dy *= 0.96;
+        p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+
+      for (let i = floats.length - 1; i >= 0; i--) {
+        const f = floats[i];
+        f.y -= dt * 34;
+        f.ttl -= dt * 60;
+        if (f.ttl <= 0) floats.splice(i, 1);
+      }
+
+      for (let i = splats.length - 1; i >= 0; i--) {
+        splats[i].life -= dt;
+        if (splats[i].life <= 0) splats.splice(i, 1);
+      }
+
+      game.shake = Math.max(0, game.shake - dt * 20);
+      game.shakeX = rand(-game.shake, game.shake);
+      game.shakeY = rand(-game.shake, game.shake);
+      updateHud();
+    }
+
+    function updateHud() {
+      if (!game.entities) return;
+      const player = game.entities.player;
+      ui.healthFill.style.width = `${(player.hp / player.maxHp) * 100}%`;
+      ui.xpFill.style.width = `${(player.xp / player.xpNext) * 100}%`;
+      ui.healthText.textContent = `${Math.ceil(player.hp)} / ${player.maxHp}`;
+      ui.xpText.textContent = `${player.xp} / ${player.xpNext}`;
+      ui.levelStat.textContent = String(player.level);
+      ui.scoreStat.textContent = String(Math.floor(game.score));
+      ui.timeStat.textContent = formatTime(game.survivalTime);
+      ui.killsStat.textContent = String(game.kills);
+      ui.waveCapsule.textContent = `Wave ${game.wave}`;
+    }
+
+    function drawArena() {
+      ctx.clearRect(0, 0, width, height);
+      const pulse = Math.sin(performance.now() * 0.0012) * 0.5 + 0.5;
+      const bg = ctx.createLinearGradient(0, 0, 0, height);
+      bg.addColorStop(0, "#172146");
+      bg.addColorStop(1, "#090d1a");
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, width, height);
+
+      for (let y = 0; y < height; y += 56) {
+        for (let x = 0; x < width; x += 56) {
+          const alpha = ((x + y) / 1800 + pulse * 0.06) % 0.12;
+          ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+          ctx.fillRect(x, y, 2, 2);
+        }
+      }
+
+      const arenaGradient = ctx.createRadialGradient(width * 0.5, height * 0.5, 80, width * 0.5, height * 0.5, width * 0.7);
+      arenaGradient.addColorStop(0, "rgba(72, 215, 255, 0.07)");
+      arenaGradient.addColorStop(1, "rgba(255, 101, 212, 0.02)");
+      ctx.fillStyle = arenaGradient;
+      ctx.fillRect(0, 0, width, height);
+      ctx.strokeStyle = "rgba(255,255,255,0.05)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(20, 20, width - 40, height - 40);
+    }
+
+    function render() {
+      drawArena();
+      if (!game.entities) return;
+
+      const { player, enemies, bullets, gems, particles, floats, pickups, splats } = game.entities;
+
+      ctx.save();
+      ctx.translate(game.shakeX, game.shakeY);
+
+      for (const splat of splats) {
+        ctx.save();
+        ctx.translate(splat.x, splat.y);
+        ctx.rotate(splat.rot);
+        ctx.globalAlpha = Math.min(0.28, splat.life / 12 * 0.28);
+        ctx.fillStyle = splat.color;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, splat.radius * 1.2, splat.radius * 0.68, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      if (player.orbitals > 0) {
+        const orbitRadius = 56;
+        for (let i = 0; i < player.orbitals; i++) {
+          const angle = player.orbAngle + (Math.PI * 2 * i) / player.orbitals;
+          const ox = player.x + Math.cos(angle) * orbitRadius;
+          const oy = player.y + Math.sin(angle) * orbitRadius;
+          ctx.fillStyle = "#ffd15a";
+          ctx.shadowColor = "#ffd15a";
+          ctx.shadowBlur = 18;
+          ctx.beginPath();
+          ctx.arc(ox, oy, 9, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = "#fff6d4";
+          ctx.beginPath();
+          ctx.arc(ox - 2, oy - 2, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      for (const gem of gems) {
+        const glow = 0.7 + Math.sin(performance.now() * 0.004 + gem.x * 0.01) * 0.2;
+        ctx.fillStyle = `rgba(99, 242, 188, ${glow})`;
+        ctx.shadowColor = "#63f2bc";
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.arc(gem.x, gem.y, gem.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "#d7fff1";
+        ctx.beginPath();
+        ctx.arc(gem.x - 2, gem.y - 2, gem.radius * 0.34, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      for (const pickup of pickups) {
+        const bobY = Math.sin(pickup.bob) * 4;
+        ctx.save();
+        ctx.translate(pickup.x, pickup.y + bobY);
+        ctx.shadowColor = "#ff8fa3";
+        ctx.shadowBlur = 18;
+        ctx.fillStyle = "#ff627e";
+        roundRect(ctx, -12, -12, 24, 24, 9, true);
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "#fff6f8";
+        ctx.fillRect(-3, -8, 6, 16);
+        ctx.fillRect(-8, -3, 16, 6);
+        ctx.restore();
+      }
+
+      for (const bullet of bullets) {
+        for (let i = 0; i < bullet.trail.length; i++) {
+          const t = bullet.trail[i];
+          ctx.fillStyle = `rgba(72, 215, 255, ${i / bullet.trail.length * 0.35})`;
+          ctx.beginPath();
+          ctx.arc(t.x, t.y, 3 + i * 0.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = "#8cebff";
+        ctx.shadowColor = "#48d7ff";
+        ctx.shadowBlur = 16;
+        ctx.beginPath();
+        ctx.arc(bullet.x, bullet.y, bullet.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+
+      for (const enemy of enemies) {
+        ctx.save();
+        ctx.translate(enemy.x, enemy.y);
+        ctx.fillStyle = "rgba(0,0,0,0.22)";
+        ctx.beginPath();
+        ctx.ellipse(0, enemy.radius + 8, enemy.radius * 0.95, enemy.radius * 0.45, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowColor = enemy.color;
+        ctx.shadowBlur = 18;
+        ctx.fillStyle = enemy.hitFlash > 0 ? "#ffffff" : enemy.color;
+        ctx.beginPath();
+        ctx.arc(0, 0, enemy.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "rgba(255,255,255,0.18)";
+        ctx.beginPath();
+        ctx.arc(-enemy.radius * 0.2, -enemy.radius * 0.18, enemy.radius * 0.62, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#09111f";
+        ctx.font = `${enemy.radius}px "Trebuchet MS", sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(enemy.emoji, 0, 1);
+        const hpW = enemy.radius * 2;
+        ctx.fillStyle = "rgba(0,0,0,0.28)";
+        roundRect(ctx, -hpW / 2, enemy.radius + 10, hpW, 6, 999, true);
+        ctx.fillStyle = enemy.accent;
+        roundRect(ctx, -hpW / 2, enemy.radius + 10, hpW * (enemy.hp / enemy.maxHp), 6, 999, true);
+        ctx.restore();
+      }
+
+      ctx.save();
+      if (player.invuln > 0) ctx.globalAlpha = 0.65 + Math.sin(performance.now() * 0.025) * 0.18;
+      ctx.translate(player.x, player.y);
+      ctx.fillStyle = "rgba(0,0,0,0.26)";
+      ctx.beginPath();
+      ctx.ellipse(0, player.radius + 10, player.radius * 0.95, player.radius * 0.45, 0, 0, Math.PI * 2);
+      ctx.fill();
+      const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, player.pickupRadius);
+      aura.addColorStop(0, "rgba(99, 242, 188, 0)");
+      aura.addColorStop(1, "rgba(99, 242, 188, 0.08)");
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, player.pickupRadius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowColor = "#48d7ff";
+      ctx.shadowBlur = 24;
+      ctx.fillStyle = "#48d7ff";
+      ctx.beginPath();
+      ctx.arc(0, 0, player.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#fff7cc";
+      ctx.beginPath();
+      ctx.arc(-4, -5, player.radius * 0.48, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#072235";
+      ctx.font = `bold 16px "Trebuchet MS", sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("YOU", 0, 1);
+      if (pointer.x || pointer.y) {
+        const angle = Math.atan2(pointer.y - player.y, pointer.x - player.x);
+        ctx.strokeStyle = "rgba(255,255,255,0.6)";
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(angle) * 12, Math.sin(angle) * 12);
+        ctx.lineTo(Math.cos(angle) * 25, Math.sin(angle) * 25);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      for (const p of particles) {
+        ctx.globalAlpha = Math.max(0, p.life * 1.8);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      for (const f of floats) {
+        const alpha = Math.max(0, f.ttl / f.maxTtl);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = f.color;
+        ctx.font = `${18 * f.scale}px "Trebuchet MS", sans-serif`;
+        ctx.textAlign = "center";
+        ctx.fillText(f.text, f.x, f.y);
+      }
+      ctx.globalAlpha = 1;
+      ctx.restore();
+
+      if (game.hitFlash > 0) {
+        ctx.fillStyle = `rgba(255, 98, 126, ${game.hitFlash * 0.16})`;
+        ctx.fillRect(0, 0, width, height);
+      }
+    }
+
+    function roundRect(context, x, y, w, h, r, fill) {
+      const radius = Math.max(0, Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2));
+      context.beginPath();
+      context.moveTo(x + radius, y);
+      context.arcTo(x + w, y, x + w, y + h, radius);
+      context.arcTo(x + w, y + h, x, y + h, radius);
+      context.arcTo(x, y + h, x, y, radius);
+      context.arcTo(x, y, x + w, y, radius);
+      context.closePath();
+      if (fill) context.fill();
+    }
+
+    function findNearestEnemy(x, y, range) {
+      let best = null;
+      let bestDist = range;
+      for (const enemy of game.entities.enemies) {
+        const dist = distance(x, y, enemy.x, enemy.y);
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = enemy;
+        }
+      }
+      return best;
+    }
+
+    function getRank(score) {
+      let current = RANKS[0].rank;
+      for (const entry of RANKS) {
+        if (score >= entry.min) current = entry.rank;
+      }
+      return current;
+    }
+
+    function formatTime(seconds) {
+      const mins = Math.floor(seconds / 60).toString().padStart(2, "0");
+      const secs = Math.floor(seconds % 60).toString().padStart(2, "0");
+      return `${mins}:${secs}`;
+    }
+
+    function distance(ax, ay, bx, by) {
+      return Math.hypot(ax - bx, ay - by);
+    }
+
+    function clamp(value, min, max) {
+      return Math.max(min, Math.min(max, value));
+    }
+
+    function rand(min, max) {
+      return min + Math.random() * (max - min);
+    }
+
+    function tick(timestamp) {
+      const dt = Math.min(0.033, (timestamp - lastTime) / 1000 || 0);
+      lastTime = timestamp;
+      if (game.mode === "playing" && !game.paused) updatePlaying(dt);
+      render();
+      requestAnimationFrame(tick);
+    }
+
+    window.addEventListener("resize", resize);
+    window.addEventListener("keydown", event => {
+      const key = event.key.toLowerCase();
+      keys.add(key);
+      if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) event.preventDefault();
+      if (key === "enter" && game.mode === "menu") startRun();
+      if (key === "escape" && game.mode === "gameover") openMenu();
+    });
+
+    window.addEventListener("keyup", event => {
+      keys.delete(event.key.toLowerCase());
+    });
+
+    window.addEventListener("mousemove", event => {
+      pointer.x = event.clientX;
+      pointer.y = event.clientY;
+    });
+
+    ui.moveStick.addEventListener("pointerdown", event => {
+      if (!mobileInput.enabled) return;
+      event.preventDefault();
+      mobileInput.active = true;
+      mobileInput.pointerId = event.pointerId;
+      ui.moveStick.classList.add("active");
+      updateMobileJoystick(event.clientX, event.clientY);
+    });
+
+    window.addEventListener("pointermove", event => {
+      if (!mobileInput.active || event.pointerId !== mobileInput.pointerId) return;
+      event.preventDefault();
+      updateMobileJoystick(event.clientX, event.clientY);
+    }, { passive: false });
+
+    window.addEventListener("pointerup", event => {
+      if (event.pointerId !== mobileInput.pointerId) return;
+      resetMobileJoystick();
+    });
+
+    window.addEventListener("pointercancel", event => {
+      if (event.pointerId !== mobileInput.pointerId) return;
+      resetMobileJoystick();
+    });
+
+    ui.playButton.addEventListener("click", startRun);
+    ui.restartButton.addEventListener("click", startRun);
+    ui.menuButton.addEventListener("click", openMenu);
+
+    resetGame();
+    resize();
+    openMenu();
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>

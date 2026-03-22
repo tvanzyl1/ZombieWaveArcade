@@ -1,0 +1,84 @@
+# Zombie Wave Arcade
+
+Zombie Wave Arcade is a single-file browser game built with HTML, CSS, and vanilla JavaScript. It is a bright, polished top-down survival shooter where one survivor kites an endless zombie horde while auto-aim and auto-fire handle the shooting.
+
+## What It Is
+
+- Top-down arcade survival shooter
+- Endless waves with scaling spawn rate, enemy health, and pressure
+- Auto-aiming weapon that targets the nearest zombie in range
+- XP, level-ups, pickups, and visible upgrade power spikes
+- Mobile-friendly movement support with an on-screen thumbstick
+- All gameplay, UI, styling, and logic contained in one HTML file
+
+## Controls
+
+- Desktop:
+  - `WASD` to move
+  - Arrow keys also work
+  - `Enter` starts a run from the menu
+  - `Esc` returns to the menu from the game over screen
+- Mobile:
+  - Use the on-screen left thumbstick to move
+  - Shooting and aiming are automatic
+
+## Gameplay Loop
+
+Stay alive as long as possible in a compact arena while zombies spawn from the edges and chase the player. Your weapon automatically locks onto the nearest enemy in range and fires on cooldown, so survival depends on movement, positioning, gem collection, and upgrade choices.
+
+Score increases over time and from kills. Difficulty ramps up continuously, and the current wave rises with survival time.
+
+## Features
+
+- Enemy variety:
+  - Shamblers
+  - Sprinters
+  - Brutes
+- Progression:
+  - XP gems dropped by defeated zombies
+  - Level-up choices with noticeable upgrades
+  - Health pickups
+- Upgrade examples:
+  - Faster fire rate
+  - Higher damage
+  - Piercing shots
+  - Extra projectiles
+  - Larger pickup radius
+  - Move speed boosts
+  - Orbiting projectiles
+  - Orbital damage upgrades
+- Juice and feedback:
+  - Floating damage text
+  - Crit callouts
+  - Hit sparks
+  - Death splats
+  - Pickup bursts
+  - Screen shake
+  - HUD bars and overlays
+
+## Files
+
+- `app.html`: the full game
+- `AGENTS.md`: project-specific agent instructions
+- `LICENSE`: license file
+
+## Running The Game
+
+No build step or dependencies are required.
+
+1. Open `app.html` in a browser.
+2. Press `Start The Mess`.
+3. Survive the neon zombie nonsense for as long as possible.
+
+If you want a local server instead of opening the file directly, any simple static server will work.
+
+## Technical Notes
+
+- No external libraries are used
+- Rendering is done with `canvas`
+- The HUD, overlays, and mobile controls are regular HTML/CSS
+- Best score is stored in `localStorage`
+
+## Tone
+
+This game aims for playful arcade chaos rather than horror: bright colors, chunky readability, exaggerated feedback, and a slightly goofy attitude throughout.
